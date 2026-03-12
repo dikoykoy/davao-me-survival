@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>M&E Chaos: Davao Region</title>
+    <style>
+        body { background: #000; color: #eee; font-family: 'Segoe UI', sans-serif; display: flex; flex-direction: column; align-items: center; justify-content: center; height: 100vh; margin: 0; overflow: hidden; transition: background 0.1s; }
+        .game-window { position: relative; width: 600px; height: 400px; border: 5px solid #333; background: #fff; cursor: none; }
+        .header { margin: 15px; background: #222; padding: 15px; border-radius: 8px; border-left: 5px solid #ffde00; width: 570px; }
+        .p-stat { color: #ffde00; font-weight: bold; font-family: monospace; }
+        .btn-restart { display: none; margin-top: 10px; background: #ffde00; color: black; border: none; padding: 10px 20px; font-weight: bold; cursor: pointer; border-radius: 4px; }
+        .log-area { margin-top: 10px; font-size: 11px; color: #777; width: 600px; height: 60px; overflow: hidden; text-align: left; }
+        .flash-red { background: #600 !important; }
+    </style>
+</head>
+<body>
+
+    <div class="header">
+        <strong style="color: #ffde00;">DARPO DAVAO CITY - PBDD MONITORING</strong><br>
+        <span style="font-size: 13px;">Validation Progress: <span id="progress">0</span>% | p-value: <span id="p-stat" class="p-stat">0.99</span></span>
+        <div id="status-msg" style="margin-top: 5px; font-size: 12px;">STATUS: DATA HUNTING...</div>
+        <button class="btn-restart" id="restartBtn" onclick="restartGame()">RE-SUBMIT REPORT</button>
+    </div>
+
+    <div class="game-window" id="gameWindow">
+        <canvas id="gameCanvas" width="600" height="400"></canvas>
+    </div>
+
+    <div class="log-area" id="sarcasmLog">
+        <i>Waiting for field data...</i>
+    </div>
+
+<script>
+    const canvas = document.getElementById('gameCanvas');
+    const ctx = canvas.getContext('2d');
+    const body = document.body;
+    const progressEl = document.getElementById('progress');
+    const pStatEl = document.getElementById('p-stat');
+    const statusMsg = document.getElementById('status-msg');
+    const restartBtn = document.getElementById('restartBtn');
+    const logEl = document.getElementById('sarcasmLog');
+
+    let score = 0;
+    let dataSpeed = 3.5;
+    let isGameOver = false;
+    let audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+
+    let dataPoint = { x: Math.random() * 550, y: 0 };
+    let report = { x: 250, width: 140 };
+
+    function playAlertSound(freq, duration) {
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.frequency.value = freq;
+        osc.type = 'square';
+        gain.gain.setValueAtTime(0.1, audioCtx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + duration);
+        osc.start();
+        osc.stop(audioCtx.currentTime + duration);
+    }
+
+    function logEvent(msg) {
+        const p = document.createElement('div');
+        p.innerText = `> ${msg}`;
+        logEl.prepend(p);
+    }
+
+    window.addEventListener('mousemove', (e) => {
+        if (!isGameOver) {
+            let rect = canvas.getBoundingClientRect();
+            report.x = e.clientX - rect.left - (report.width / 2);
+            if (report.x < 0) report.x = 0;
+            if (report.x + report.width > canvas.width) report.x = canvas.width - report.width;
+        }
+    });
+
+    function update() {
+        if (isGameOver) return;
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+        // Draw falling Raw Data
+        ctx.fillStyle = "#d9534f";
+        ctx.fillRect(dataPoint.x, dataPoint.y, 45, 45);
+        ctx.fillStyle = "white";
+        ctx.font = "bold 10px Arial";
+        ctx.textAlign = "center";
+        ctx.fillText("RAW DATA", dataPoint.x + 22, dataPoint.y + 25);
+
+        // Draw M&E Report
+        ctx.fillStyle = "#222";
+        ctx.fillRect(report.x, 370, report.width, 25);
+        ctx.fillStyle = "#ffde00";
+        ctx.fillText("M&E VALIDATION REPORT", report.x + 70, 387);
+
+        dataPoint.y += dataSpeed;
+
+        // Catch Logic
+        if (dataPoint.y + 45 > 370 && dataPoint.x + 45 > report.x && dataPoint.x < report.x + report.width) {
+            score++;
+            dataPoint.y = -50;
+            dataPoint.x = Math.random() * 540;
+            dataSpeed += 0.4;
+            
+            progressEl.innerText = (score * 5);
+            pStatEl.innerText = (0.99 - (score * 0.05)).toFixed(3);
+            statusMsg.innerText = "DATA CAPTURED. GENERATING TABLES...";
+            playAlertSound(440, 0.1);
+
+            if (score % 2 === 0) {
+                const jokes = ["Memo 163 compliant!", "Baguio District data verified.", "ARBO verified.", "IT EASY... oh wait, nevermind."];
+                logEvent(jokes[Math.floor(Math.random()*jokes.length)]);
+            }
+
+            if (score >= 20) {
+                isGameOver = true;
+                statusMsg.innerText = "SUCCESS: REPORT SUBMITTED TO CENTRAL OFFICE.";
+                statusMsg.style.color = "#28a745";
+                restartBtn.style.display = "inline-block";
+            }
+        }
+
+        // FAIL LOGIC
+        if (dataPoint.y > 400) {
+            isGameOver = true;
+            body.classList.add('flash-red');
+            statusMsg.innerText = "CRITICAL FAILURE: MISSING MOV / AUDIT ERROR";
+            statusMsg.style.color = "#ff4d4d";
+            playAlertSound(150, 0.5);
+            logEvent("FATAL ERROR: Field data lost in transit.");
+            restartBtn.style.display = "inline-block";
+        }
+
+        requestAnimationFrame(update);
+    }
+
+    function restartGame() {
+        score = 0; dataSpeed = 3.5; isGameOver = false;
+        dataPoint.y = -50;
+        body.classList.remove('flash-red');
+        progressEl.innerText = 0; pStatEl.innerText = 0.99;
+        statusMsg.innerText = "SYSTEM REBOOTED. DATA HUNTING...";
+        statusMsg.style.color = "#eee";
+        restartBtn.style.display = "none";
+        logEl.innerHTML = "<i>Re-initializing validation grid...</i>";
+        update();
+    }
+
+    update();
+</script>
+</body>
+</html>
